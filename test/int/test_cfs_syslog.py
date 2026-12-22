@@ -1,8 +1,9 @@
 """test_cfs_syslog.py:
 
 Runs the CfsSysLog integration tests of fprime_cfs in this deployment: a commanded assertion
-(FPrimeApp.fatalTrigger.TRIGGER_ASSERT) whose text must be in the ES system log, followed by
-the FATAL that stops the F Prime application only.
+(FPrimeApp.fatalTrigger.TRIGGER_ASSERT) becomes a FATAL whose ID must be in the ES system log
+and that stops the F Prime application only. The assertion text is on the cFS console and in
+the FATAL event, not in the system log.
 
 Those tests leave the application deleted. The last test of this module starts it again
 through cFE ES, for the tests conftest.py orders after this module.
@@ -32,9 +33,9 @@ _spec.loader.exec_module(_library)
 cfs_console = _library.cfs_console
 assertion_run = _library.assertion_run
 # The library tests, in their order
-test_assert_text_in_system_log_dump = _library.test_assert_text_in_system_log_dump
-test_hook_forwards_to_assert_fatal_adapter = _library.test_hook_forwards_to_assert_fatal_adapter
-test_logger_output_not_in_system_log = _library.test_logger_output_not_in_system_log
+test_fatal_id_in_system_log_dump = _library.test_fatal_id_in_system_log_dump
+test_assert_text_on_console_and_in_fatal_event = _library.test_assert_text_on_console_and_in_fatal_event
+test_assert_text_not_in_system_log = _library.test_assert_text_not_in_system_log
 test_assert_stops_only_application = _library.test_assert_stops_only_application
 
 

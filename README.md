@@ -96,6 +96,10 @@ command`) and the F Prime events / counting channels (`FPrimeApp.echoResponder.*
 the GDS; `test/int/test_raw_cfs_echo.py` checks both. Warning events report mismatches, timeouts and rejected
 commands.
 
+`test/int/test_osal_file_services.py` runs the F Prime file, directory and file system services on the real
+OSAL, on `/cf` and `/ram`, through `Svc.FileManager` and the test-support component `FPrimeApp.osalProbe`.
+`FPrimeApp.osalProbe` is test support and does not belong in a flight topology.
+
 ## Running the F Prime GDS
 
 The F Prime GDS commands through `ci_lab` and receives telemetry from `to_lab` using the

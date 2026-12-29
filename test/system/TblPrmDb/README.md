@@ -19,7 +19,7 @@ test/system/TblPrmDb/run.sh /tmp/tblprmdb-run
 test/system/TblPrmDb/run.sh /tmp/tblprmdb-fault --plant L3-1=set_wrong_value -k L3_1   # must fail
 ```
 
-A run restarts cFS about 20 times and takes about 40 minutes. The tests run in plan order in one session.
+A run restarts cFS about 25 times and takes about 45 minutes. The tests run in plan order in one session.
 
 The test API sees what the F Prime dictionary describes: events and telemetry channels. What it does not see
 is read by `bench.py`, and a bench action that is not confirmed fails the test:

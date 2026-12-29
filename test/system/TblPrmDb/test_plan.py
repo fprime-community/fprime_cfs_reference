@@ -15,6 +15,7 @@ TICKS = "echoCommander.TicksPerCommand"
 STATE = f"{DB}.TableState"
 PRM_SET = "echoCommander.TICKS_PER_COMMAND_PRM_SET"
 PRM_SAVE = "echoCommander.TICKS_PER_COMMAND_PRM_SAVE"
+PRM_SAVE_FILE = f"{DB}.PRM_SAVE_FILE"
 VERSION = "version.VERSION"
 
 STD = "STD"  # plan.md standard complete block: markers, every command completed, 2 or more samples
@@ -305,4 +306,57 @@ def test_L7_1(window, send, bench, check, require):
         bench.action("remove_table_file")
         bracket(bench)
         check(ABS)
+        check(f"last({STATE}) == FROM_FILE")
+
+
+@pytest.mark.req("REQ-TblPrmDb-012", "REQ-TblPrmDb-032")
+def test_L8_1(window, send, bench, check, require):
+    with window(100, 101):
+        require(STD)
+        bracket(bench)
+        save(send, 31)
+        send(PRM_SAVE_FILE, [])
+        bench.wait(STORE_WAIT_S)
+        # The file is the one the UUT wrote: the bench reads it and changes nothing
+        bench.action("expect_table_file 31")
+        bracket(bench)
+        check(ABS)
+        check(f"event {DB}.TableFileSaved count == 1")
+        check(f"event {DB}.TableFileSaveFailed count == 0")
+        check(f"last({TICKS}) == 31")
+    reset_window(window, bench, check, require, 101, "power_on_reset", "FROM_FILE")
+    served_window(window, bench, check, require, 102, 31, "FROM_FILE")
+
+
+@pytest.mark.req("REQ-TblPrmDb-032")
+def test_L8_2(window, send, bench, check, require):
+    with window(110, 111):
+        require(STD)
+        bracket(bench)
+        save(send, 32)  # not saved to the file: the file still holds 31
+        bench.wait(STORE_WAIT_S)
+        bracket(bench)
+        check(ABS)
+        check(f"last({TICKS}) == 32")
+    reset_window(window, bench, check, require, 111, "processor_reset", "RECOVERED")
+    with window(112, 113):
+        require(STD)
+        bracket(bench)
+        send(PRM_SAVE_FILE, [])
+        bench.wait(STORE_WAIT_S)
+        bench.action("expect_table_file 32")
+        bracket(bench)
+        check(ABS)
+        check(f"event {DB}.TableFileSaved count == 1")
+        check(f"event {DB}.TableFileSaveFailed count == 0")
+        check(f"last({TICKS}) == 32")
+        check(f"last({STATE}) == RECOVERED")
+    reset_window(window, bench, check, require, 113, "power_on_reset", "FROM_FILE")
+    with window(114, 115):
+        require(STD)
+        bracket(bench)
+        # Leave no table file behind for other users of the build
+        bench.action("remove_table_file")
+        check(ABS)
+        check(f"last({TICKS}) == 32")
         check(f"last({STATE}) == FROM_FILE")

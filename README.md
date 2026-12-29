@@ -99,7 +99,9 @@ commands.
 
 F Prime parameters are stored in a cFE table by `FPrimeCfs::TblPrmDb`; see "Parameters" in
 `apps/fprime_app/FPrimeDeployment/README.md`. `test/int/test_tbl_prm_db.py` sets and saves a parameter, and
-`test/system/TblPrmDb` holds the system test plan (table dump, resets, ground table loads).
+`test/system/TblPrmDb` holds the system test plan (table dump, resets, ground table loads). A saved parameter
+survives a processor reset; send `FPrimeApp.tblPrmDb.PRM_SAVE_FILE` after the save for it to survive a power-on
+reset too.
 
 ## FATAL handling
 

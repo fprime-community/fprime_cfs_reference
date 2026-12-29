@@ -110,15 +110,11 @@ jobs:
             -e OPENC3_API_PASSWORD="$OPENC3_SERVICE_PASSWORD" --no-deps openc3-cosmos-cmd-tlm-api \
             ruby /openc3/bin/openc3cli load cfs-plugin/openc3-cosmos-cfs-*.gem --variables cfs-plugin/vars.json
       - name: "Integration tests through COSMOS (fprime-gds data-transport plugin `cosmos`, cfs layout)"
-        # fprime-gds with the data-transport plugin category (nasa/fprime-gds#386) and the fprime-cosmos transport
-        # (fprime-community/fprime-cosmos#3 + #4) until both are released; then plain `pip install fprime-cosmos`.
+        # fprime-cosmos (the `cosmos` data transport) is not on PyPI; it installs from its main branch.
         run: |
           python3 -m venv cosmos-venv
-          # the fork clone carries no tags, so setuptools-scm would version fprime-gds 0.1.devN and fail
-          # fprime-cosmos's fprime-gds>=4.4.2a1 pin; pretend a version that satisfies it
-          SETUPTOOLS_SCM_PRETEND_VERSION_FOR_FPRIME_GDS=4.4.2a1 \
-          cosmos-venv/bin/pip install -q "fprime-gds @ git+https://github.com/lestarch-autobot/fprime-gds.git@devin/1794262255-data-transport-plugin" \
-            "fprime-cosmos @ git+https://github.com/lestarch-autobot/fprime-cosmos.git@devin/1794290000-cosmos-events" ./libs/fprime_cfs/python pytest
+          cosmos-venv/bin/pip install -q "fprime-gds==4.4.2a3" \
+            "fprime-cosmos @ git+https://github.com/fprime-community/fprime-cosmos.git@main" ./libs/fprime_cfs/python pytest
           set -a; . cosmos-project/.env; set +a
           export OPENC3_API_PASSWORD="$OPENC3_SERVICE_PASSWORD"
           # the gem was loaded with the CLI, so no user password exists yet; the transport (unlike the service
@@ -132,6 +128,7 @@ jobs:
           cosmos-venv/bin/python -m pytest -v test/int \
             --dictionary "${{ github.workspace }}/build-artifacts/exe/Linux/fprime_app/dict/FPrimeDeploymentTopologyDictionary.json" \
             --deployment-config "${{ github.workspace }}/test/int/int_config.json" \
+            --cfs-console-log="${{ github.workspace }}/build-artifacts/exe/cpu1/core-cpu1.log" \
             --data-transport-selection cosmos --cosmos-url http://localhost:2900 --cosmos-target FPRIME_APP --cosmos-layout cfs
       - name: "Stop COSMOS"
         if: always()

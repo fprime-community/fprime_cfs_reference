@@ -102,7 +102,3 @@ Then `FPRIME_APP` carries the F Prime commands (`CfsCore.cmdDisp.CMD_NO_OP`, ...
 - `cosmos/cfs-cosmos-plugin` pins the tip of nasa's `dev` branch (the compatible layout the merge was validated
   against), not a release tag; bump deliberately and let `make cosmos_plugin` (patch detector, `check-plugin.sh`) and
   the CI load test judge the new tree.
-- `libs/fprime_cfs_cosmos` points at the `devin/1798520000-decode-events` branch of the `lestarch-autobot` fork, which builds on
-  [LeStarch/fprime-cfs-cosmos-one-app-one-target-generator#1](https://github.com/LeStarch/fprime-cfs-cosmos-one-app-one-target-generator/pull/1).
-  When both have merged, point `url`/`branch` in `.gitmodules` at `LeStarch/...` `main`, `git submodule sync`, bump the
-  pin and re-run `pip install -r requirements.txt`.

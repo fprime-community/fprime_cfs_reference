@@ -5,8 +5,9 @@ Integration test for the parameter database stored in a cFE table (FPrimeCfs::Tb
 A parameter of EchoCommander is set and saved through the F Prime parameter commands; the
 test shows that the parameter database discards no set and reports no Table Services error.
 That the value is stored is shown by the system test plan (table dump, resets). The build default is restored at the end, so the
-echo traffic of the other tests is unchanged. Resets and ground table loads are covered by
-the system test plan in test/system/TblPrmDb.
+echo traffic of the other tests is unchanged. PRM_SAVE_FILE is then sent once: the table file it
+writes holds the build default. Resets, the load of that file and ground table loads are covered
+by the system test plan in test/system/TblPrmDb.
 """
 
 import time
@@ -64,3 +65,12 @@ def test_parameter_set_and_save(fprime_test_api):
         assert read_counters(fprime_test_api) == before
     finally:
         set_and_save(fprime_test_api, DEFAULT_TICKS)
+
+
+def test_parameter_save_file(fprime_test_api):
+    """PRM_SAVE_FILE completes and reports the table file saved"""
+    fprime_test_api.clear_histories()
+    fprime_test_api.send_and_assert_command(f"{PRM_DB}.PRM_SAVE_FILE", max_delay=TIMEOUT_S)
+    saved = fprime_test_api.await_event(f"{PRM_DB}.TableFileSaved", start=0, timeout=TIMEOUT_S)
+    assert saved, "No TableFileSaved event"
+    fprime_test_api.assert_event_count(0, f"{PRM_DB}.TableFileSaveFailed")

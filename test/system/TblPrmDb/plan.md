@@ -17,7 +17,7 @@
 - Telemetry: all judged channels are in the reference's one telemetry packet (`FPrimeDeploymentPackets.fppi`), declared as packet `Prm`.
 
 ## 2 Test levels
-L0 provenance/feasibility · L2 functional · L3 persistence/reset · L4 endurance · L5 fault paths · L6 negative controls · L7 final state for independent verification.
+L0 provenance/feasibility · L2 functional · L3 persistence/reset · L4 endurance · L5 fault paths · L6 negative controls · L7 final state for independent verification · L8 table file written by the UUT.
 
 ## 3 Test entries
 
@@ -181,6 +181,28 @@ Pass rule: named checks declared in the integration test (test_L7_1).
 Evidence:  W1: one TableUpdated event, TableState FROM_GROUND. R: TableState FROM_FILE. W2: TicksPerCommand 42; the dump `cf/prm_dump.tbl` decodes to one used slot, TICKS_PER_COMMAND = 43.
 Planted faults:none
 
+ID:        L8-1
+Title:     Table file written by PRM_SAVE_FILE survives a power-on reset
+Purpose:   Shows a value saved with PRM_SAVE_FILE is served from the table file after a power-on reset, with no ground change to the file.
+Covers:    REQ-TblPrmDb-012, REQ-TblPrmDb-032
+Setup:     Table loaded; no table file (L7-1 removed it).
+Procedure: MARK(100); bracket (3 samples); TICKS_PER_COMMAND_PRM_SET(31); TICKS_PER_COMMAND_PRM_SAVE(); tblPrmDb.PRM_SAVE_FILE(); wait 2 s; action: expect_table_file 31 (the bench reads TABLE_FILE without changing it: reserved and offset fields of the table header zero, file size, one used slot holding TICKS_PER_COMMAND = 31, no temporary file); bracket (3 samples); MARK(101); wait 1.5 s; action: power_on_reset; wait 3 s; bracket (3 samples); MARK(102); bracket (3 samples); MARK(103).
+Window:    W1 = Marker(id=100) … Marker(id=101); R = Marker(id=101) … Marker(id=102) (reset window); W2 = Marker(id=102) … Marker(id=103)
+Pass rule: named checks declared in the integration test (test_L8_1).
+Evidence:  W1: one TableFileSaved event, no TableFileSaveFailed. R: TableState FROM_FILE. W2: TicksPerCommand 31.
+Planted faults:none
+
+ID:        L8-2
+Title:     Recovered table saved by PRM_SAVE_FILE survives a power-on reset
+Purpose:   Shows a table recovered after a processor reset and then saved with PRM_SAVE_FILE is served from the table file after a power-on reset.
+Covers:    REQ-TblPrmDb-032
+Setup:     Table loaded from the file of L8-1 (TICKS_PER_COMMAND = 31).
+Procedure: MARK(110); bracket (3 samples); TICKS_PER_COMMAND_PRM_SET(32); TICKS_PER_COMMAND_PRM_SAVE(); wait 2 s; bracket (3 samples); MARK(111); wait 1.5 s; action: processor_reset; wait 3 s; bracket (3 samples); MARK(112); bracket (3 samples); tblPrmDb.PRM_SAVE_FILE(); wait 2 s; action: expect_table_file 32; bracket (3 samples); MARK(113); wait 1.5 s; action: power_on_reset; wait 3 s; bracket (3 samples); MARK(114); bracket (3 samples); action: remove_table_file; MARK(115).
+Window:    W1 = Marker(id=110) … Marker(id=111); R1 = Marker(id=111) … Marker(id=112) (reset window); W2 = Marker(id=112) … Marker(id=113); R2 = Marker(id=113) … Marker(id=114) (reset window); W3 = Marker(id=114) … Marker(id=115)
+Pass rule: named checks declared in the integration test (test_L8_2).
+Evidence:  R1: TableState RECOVERED. W2: TicksPerCommand 32, TableState RECOVERED, one TableFileSaved event. R2: TableState FROM_FILE. W3: TicksPerCommand 32 (the file of L8-1 held 31).
+Planted faults:none
+
 ## 4 Traceability
 | REQ | Tests | Note |
 |---|---|---|
@@ -195,7 +217,7 @@ Planted faults:none
 | REQ-TblPrmDb-009 | waived: Unit test only | Verification method is Unit Test (SDD section 2); the unit-test list in SDD section 8 names the test. |
 | REQ-TblPrmDb-010 | L2-1, L7-1 | The deployment's components read parameters at start-up only, so the served value is seen after a restart. Without a restart, L2-1 W2 saves a value after the activation and Table Services dumps it from the active table: a component still holding the replaced buffer would not store it there. Gets on the activated buffer before a restart: unit test TickActivates. |
 | REQ-TblPrmDb-011 | L2-1, L7-1 | Also unit tested. |
-| REQ-TblPrmDb-012 | L3-3, L7-1 |  |
+| REQ-TblPrmDb-012 | L3-3, L7-1, L8-1 | L3-3 and L7-1 use a Table Services dump with the ground correction of its header; L8-1 uses the file `PRM_SAVE_FILE` wrote. |
 | REQ-TblPrmDb-013 | L3-1, L3-2, L4-1 |  |
 | REQ-TblPrmDb-014 | waived: Unit test only | Verification method is Unit Test (SDD section 2); the unit-test list in SDD section 8 names the test. |
 | REQ-TblPrmDb-015 | waived: Unit test only | Verification method is Unit Test (SDD section 2); the unit-test list in SDD section 8 names the test. |
@@ -211,6 +233,11 @@ Planted faults:none
 | REQ-TblPrmDb-025 | L6-1, L6-2 | Also unit tested. |
 | REQ-TblPrmDb-026 | waived: Unit test only | Verification method is Unit Test (SDD section 2); the unit-test list in SDD section 8 names the test. |
 | REQ-TblPrmDb-027 | waived: Unit test only | Verification method is Unit Test (SDD section 2); the unit-test list in SDD section 8 names the test. |
+| REQ-TblPrmDb-028 | waived: Unit test only | Verification method is Unit Test (SDD section 2). L8-1 and L8-2 also show the real cFE 7.0.1 loader accepts the file. |
+| REQ-TblPrmDb-029 | waived: Unit test only | Verification method is Unit Test (SDD section 2); the unit-test list in SDD section 8 names the test. |
+| REQ-TblPrmDb-030 | waived: Unit test only | Verification method is Unit Test (SDD section 2); a failing file write is not plantable on this bench. |
+| REQ-TblPrmDb-031 | waived: Unit test only | Verification method is Unit Test (SDD section 2); L8-1 and L8-2 see the success event and response. |
+| REQ-TblPrmDb-032 | L8-1, L8-2 |  |
 
 ## 5 Metrics
 - (none)
@@ -226,10 +253,11 @@ Declared in `planted_faults.py` and planted with `run.sh <run-dir> --plant <test
 - Real flight hardware resets: the bench is the native simulation; processor and power-on resets are the PSP's `--reset PR` / `--reset PO` starts.
 - cFE Table Services events (load, validation result, activation, dump) are not in the GDS record: a bench action reads them on the cFS console and fails when one is absent, which fails the test with the text `Bench action ... not confirmed`. The console log is kept in the run's raw record.
 - A dump file used as `TABLE_FILE` without the ground correction of its header (SDD section 7): cFE 7.0.1 rejects it; not a requirement of the component.
-- A saved value that is not dumped is lost at a power-on reset (SDD section 7): not shown by a plan test.
+- A saved value that is neither written with `PRM_SAVE_FILE` nor dumped is lost at a power-on reset (SDD section 7): not shown by a plan test.
+- `PRM_SAVE_FILE` failures (REQ-030, REQ-031): a failing file write is not plantable on this bench; unit tests.
 - Run for record (frozen manifest, sealed fault draw, blind audit): not performed. The plan is run with plain pytest on the stock F Prime GDS integration test API; a failed completeness rule and a failed UUT rule both fail the test and are told apart by the failure text only.
 - Gets served from a ground-activated table before the next restart (REQ-010): the deployment has no component that reads a parameter after start-up; unit test `TickActivates`. L2-1 W2 shows a set stored in the activated table.
-- Planted faults reach only the `PRM_SET`/`PRM_SAVE` stream (L3-1, L3-3, L4-1, L5-1): faults are planted on commands, not on bench actions, so the sensitivity of the checks of L2-1, L7-1, L6-1, L6-2 and L5-2 to L5-4 is not demonstrated by a planted fault.
+- Planted faults reach only the `PRM_SET`/`PRM_SAVE` stream (L3-1, L3-3, L4-1, L5-1): faults are planted on commands, not on bench actions, so the sensitivity of the checks of L2-1, L7-1, L6-1, L6-2 and L5-2 to L5-4 and of L8-1 and L8-2 is not demonstrated by a planted fault.
 - Test order: the tests run in plan order in one session. L5-x W1 expects the state `RECOVERED` left by the processor reset of the preceding test; only L3-1 and L6-x set their own start state.
 - L4-1 observes the last of the 50 saves (after the reset) and the error counters, not each of the 49 earlier stores.
 
@@ -246,3 +274,4 @@ Declared in `planted_faults.py` and planted with `run.sh <run-dir> --plant <test
 10. 2026-12-17 designer — `OpCodeError` is a named check (in ABS). It cannot decide a verdict: a command that ends in `OpCodeError` fails the completeness rule first, and `setPrm` returns no status, so the UUT cannot cause one (system-test review ST-05, ST-15).
 11. 2026-12-17 designer — the reset type is taken from cFE ES console lines, not from the PSP banner that echoes the bench's own `--reset` argument (system-test review ST-02).
 12. 2026-12-21 designer — the tests use only the stock F Prime GDS integration test API and plain pytest (`conftest.py`); the private `fprime-testing-harness` and its `plan.json`, `bench.json`, recorder and sender are removed. This file is now the source of the plan. Requester's instruction of 2026-12-21.
+13. 2026-12-28 designer — L8-1 and L8-2 added for `PRM_SAVE_FILE` (REQ-032): the bench reads the table file the UUT wrote and does not change it; the dump tests L3-3 and L7-1 keep the ground correction, which a Table Services dump still needs.

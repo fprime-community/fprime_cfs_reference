@@ -379,6 +379,18 @@ def action_dump_to_table_file(bench, _):
     bench.write_file(TABLE_FILE, ground_corrected(bench.read_file(TABLE_FILE)))
 
 
+def action_expect_table_file(bench, ticks):
+    """Require the table file, as the UUT wrote it, to hold one used slot with TICKS_PER_COMMAND = ticks behind
+    a table header whose reserved and offset fields are zero"""
+    data = bench.read_file(TABLE_FILE)
+    reserved, offset, _ = struct.unpack_from(">III", data, CFE_FS_HEADER_SIZE)
+    assert (reserved, offset) == (0, 0), f"table header reserved {reserved:#x}, offset {offset:#x}"
+    assert len(data) == CFE_FS_HEADER_SIZE + CFE_TBL_HEADER_SIZE + TABLE_SIZE, f"table file of {len(data)} bytes"
+    _, slots = decode_table_file(data)
+    assert slots == [(PRM_ID, ticks_value(int(ticks)))], f"table file slots {slots}"
+    assert not bench.host_path(TABLE_FILE + ".tmp").exists(), "temporary file left beside the table file"
+
+
 def action_expect_dump(bench, ticks):
     """Dump the active table and require one used slot holding TICKS_PER_COMMAND = ticks"""
     expect_dump(bench, DUMP_FILE, int(ticks))

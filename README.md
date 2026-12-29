@@ -25,8 +25,20 @@ bench networks only.
 `0x0802`, files `0x0803`, data products `0x0805`, packetized telemetry `0x0820`; this
 reference produces only events and packetized telemetry, the others are subscribed so a
 project adding channel, file or data-product downlink needs no table change) in
-`fprime_cfs_reference_defs/tables/cpu1_to_lab_sub.c`. F Prime events additionally reach cFS
-EVS through `FPrimeCfs.EvsMirror`.
+`fprime_cfs_reference_defs/tables/cpu1_to_lab_sub.c`, and to the cFE event messages (long
+format `0x0808`, short format `0x0809`). F Prime events additionally reach cFS EVS through
+`FPrimeCfs.EvsMirror`, so a cFS ground system sees each of them twice: as an F Prime event and as
+an EVS event of `FPRIME_APP`.
+
+F Prime time is cFE time: `FPrimeCfs.CfsSystemTime` tags events and telemetry with the time base
+`TB_CFS_TIME`, seconds since the cFE mission epoch (`CFE_MISSION_TIME_EPOCH_*` in
+`fprime_cfs_reference_defs/example_mission_cfg.h`, 1980-01-01). The GDS keeps the times as
+`TB_CFS_TIME` with the seconds cFE counted. Started with the JavaScript configuration of the
+`fprime_cfs` Python package (see [Running the F Prime GDS](#running-the-f-prime-gds)), its Events,
+Channels and Commanding tables show them as the date and time the cFS console shows (1980, as cFE
+time is not set from a clock). Charts, GDS logs and the test API do not: they have the raw seconds.
+`test/int/test_cfs_time.py` checks an event's and a channel's time base, and the event's seconds plus
+the cFE epoch against its EVS time on the console.
 
 ```mermaid
 flowchart LR
@@ -79,13 +91,21 @@ make install
 > [!NOTE]
 > The F Prime application's rate groups are driven by a 1 Hz tick message (command MID `0x1890`,
 > APID `0x090`) published by the `sch_lab` scheduler app included in this system. The schedule is
-> configured in `fprime_cfs_reference_defs/tables/cpu1_sch_lab_table.c`.
+> configured in `fprime_cfs_reference_defs/tables/cpu1_sch_lab_table.c`, which also sends the Table Services
+> housekeeping request that writes a commanded table dump to its file.
 
 The build is installed in `build-artifacts/exe/cpu1/`. You can run the reference system using the following command:
 
 ```bash
 cd build-artifacts/exe/cpu1/
 ./core-cpu1
+```
+
+On native Linux, raise the POSIX message queue depth once per boot. The default of 10 messages is too short for a burst
+of events, and `to_lab` then drops some of them (`Pipe Overflow ... TO_LAB_TLM_PIPE` on the console):
+
+```bash
+sudo sysctl -w fs.mqueue.msg_max=64
 ```
 
 ## Raw cFS inter-application echo
@@ -97,6 +117,48 @@ command`) and the F Prime events / counting channels (`FPrimeApp.echoResponder.*
 the GDS; `test/int/test_raw_cfs_echo.py` checks both. Warning events report mismatches, timeouts and rejected
 commands.
 
+F Prime parameters are stored in a cFE table by `FPrimeCfs::TblPrmDb`; see "Parameters" in
+`apps/fprime_app/FPrimeDeployment/README.md`. `test/int/test_tbl_prm_db.py` sets and saves a parameter, and
+`test/system/TblPrmDb` holds the system test plan (table dump, resets, ground table loads). A saved parameter
+survives a processor reset; send `FPrimeApp.tblPrmDb.PRM_SAVE_FILE` after the save for it to survive a power-on
+reset too.
+
+## FATAL handling
+
+A FATAL event of the F Prime application stops only that application: `FPrimeCfs.CfsFatalHandler` writes
+the FATAL event ID to the cFE ES system log, waits one second and calls `CFE_ES_ExitApp`. cFS and the other
+applications keep running. To see it, send `FPrimeApp.fatalTrigger.TRIGGER_FATAL` from the GDS and watch
+the `core-cpu1` console:
+
+```text
+CfsFatalHandler: FATAL 0x10022000 handled; requesting ES exit
+CFE_ES_ExitApp: Application FPRIME_APP called CFE_ES_ExitApp
+CFE_ES 14: Exit Application FPRIME_APP Completed.
+```
+
+After the exit cFE ES has no record of the application: the ES command `CFE_ES_RESTART_APP_CC` is rejected,
+and `CFE_ES_START_APP_CC` (application `FPRIME_APP`, entry point `FPRIME_APP_Main`, file `/cf/fprime_app.so`,
+stack 65536, priority 25) loads and starts it again. `test/int/test_es_restart.py` checks this over several
+FATAL and start cycles: commands, events and telemetry work again, the parameter table is recovered, and the
+number of OSAL objects in use does not grow. `test/int/test_cfs_syslog.py` runs the CfsSysLog integration
+tests of `fprime_cfs` with an assertion commanded by `FPrimeApp.fatalTrigger.TRIGGER_ASSERT`, and starts the
+application again.
+
+`test/int/test_osal_file_services.py` runs the F Prime file, directory and file system services on the real
+OSAL, on `/cf` and `/ram`, through `Svc.FileManager` and the test-support component `FPrimeApp.osalProbe`.
+`FPrimeApp.fatalTrigger` and `FPrimeApp.osalProbe` are test support and do not belong in a flight topology.
+
+`test/int/test_fatal_handler.py` checks the FATAL handling. It stops the F Prime application and does not
+start it again, so `test/int/conftest.py` runs it after every other test, and cFS must be restarted before
+the next test session. The test reads the
+cFS console output from the file named by `--cfs-console-log=<file>` (default
+`build-artifacts/exe/cpu1/gds-logs/fsw.stdout.log`); for a local run redirect
+the cFS output there, for example `mkdir -p gds-logs && ./core-cpu1 --reset PO > gds-logs/fsw.stdout.log`.
+Start cFS with `--reset PO` for a test session: without the argument a second start on the same host is a
+processor reset, which recovers the parameter table and the system log that an earlier session, or a run of
+`test/system/TblPrmDb`, left behind. The system test plan starts and stops its own cFS and must not share a
+cFS process with `test/int`.
+
 ## Running the F Prime GDS
 
 The F Prime GDS commands through `ci_lab` and receives telemetry from `to_lab` using the
@@ -106,9 +168,16 @@ the `TO_LAB` enable-output command itself, so the GDS can be started before or a
 cFS system:
 
 ```bash
+export FP_FLASK_SETTINGS="$(python3 -c 'import fprime_cfs.gds.flask_settings as s; print(s.__file__)')"
 fprime-gds --communication-selection cfs-lab --framing-selection cfs \
     --dictionary ./build-artifacts/exe/Linux/fprime_app/dict/*Dictionary.json -n
 ```
+
+`FP_FLASK_SETTINGS` selects the GDS JavaScript configuration of the `fprime_cfs` Python package,
+which shows `TB_CFS_TIME` times as calendar time in the GDS tables. Without it the tables show the
+seconds since the cFE epoch. See
+[cFS time base](./libs/fprime_cfs/python/README.md#cfs-time-base) for the limits and for a mission
+with another cFE epoch.
 
 Pass `--cfs-address`/`--telemetry-destination` when cFS runs on another host: the address
 of the cFS host, and the IPv4 dotted quad of the GDS host as seen from cFS (TO_LAB takes no

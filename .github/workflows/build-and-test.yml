@@ -120,7 +120,8 @@ jobs:
           # the gem was loaded with the CLI, so no user password exists yet; the transport (unlike the service
           # Authorization header the rpc() helper uses) needs one. Set it to the service password once.
           curl -sf -X POST http://localhost:2900/openc3-api/auth/set --data-urlencode "password=$OPENC3_API_PASSWORD" > /dev/null
-          (cd build-artifacts/exe/cpu1 && ./core-cpu1 > core-cpu1.log 2>&1 &) ; sleep 10
+          # power-on reset, as in the GDS run: after a processor reset the ES system log discards new entries when full
+          (cd build-artifacts/exe/cpu1 && ./core-cpu1 --reset PO > core-cpu1.log 2>&1 &) ; sleep 10
           rpc() { curl -sf -X POST http://localhost:2900/openc3-api/api -H "Authorization: $OPENC3_API_PASSWORD" \
                    -H 'Content-Type: application/json-rpc' -d "$1"; }
           rpc '{"jsonrpc":"2.0","id":1,"method":"cmd_no_hazardous_check","params":["CFS-1","TO_LAB_CMD_ENABLE_OUTPUT",{"DEST_IP":"127.0.0.1"}],"keyword_params":{"scope":"DEFAULT"}}'

@@ -116,7 +116,7 @@ jobs:
           # fprime-cosmos's fprime-gds>=4.4.2a1 pin; pretend a version that satisfies it
           SETUPTOOLS_SCM_PRETEND_VERSION_FOR_FPRIME_GDS=4.4.2a1 \
           cosmos-venv/bin/pip install -q "fprime-gds @ git+https://github.com/lestarch-autobot/fprime-gds.git@devin/1794262255-data-transport-plugin" \
-            "fprime-cosmos @ git+https://github.com/lestarch-autobot/fprime-cosmos.git@devin/1794290000-cosmos-events" pytest
+            "fprime-cosmos @ git+https://github.com/lestarch-autobot/fprime-cosmos.git@devin/1794290000-cosmos-events" ./libs/fprime_cfs/python pytest
           set -a; . cosmos-project/.env; set +a
           export OPENC3_API_PASSWORD="$OPENC3_SERVICE_PASSWORD"
           # the gem was loaded with the CLI, so no user password exists yet; the transport (unlike the service

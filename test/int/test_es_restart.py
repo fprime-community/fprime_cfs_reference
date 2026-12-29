@@ -7,8 +7,8 @@ FPrimeApp.fatalTrigger.TRIGGER_FATAL makes FPrimeCfs.CfsFatalHandler call
 CFE_ES_ExitApp(CFE_ES_RunStatus_APP_ERROR); ES then deletes FPRIME_APP and its application
 record. The tests show that CFE_ES_RESTART_APP_CC is rejected for the deleted application,
 that CFE_ES_START_APP_CC brings it back working, with the parameter table recovered from the
-Critical Data Store, and that repeated FATAL and start cycles do not change the number of OSAL
-objects in use.
+Critical Data Store, and that repeated FATAL and start cycles change neither the number of OSAL
+objects in use nor the memory the cFS process holds.
 
 The ES commands are not in the F Prime dictionary: cfs_support.py sends them to CI_LAB as cFS
 command packets. ES answers them with cFE events, which are read on the cFS console output.
@@ -30,6 +30,7 @@ from cfs_support import (
     es_restart_app,
     osal_objects,
     read_console,
+    rss_kb,
     start_application,
     thread_count,
 )
@@ -42,6 +43,12 @@ DEFAULT_TICKS = 10
 TEST_TICKS = 7
 # FATAL and start cycles after the first
 CYCLES = 3
+# Cycles before the memory measurement: the first starts grow the process once (allocator arenas, pages first touched)
+MEMORY_WARM_UP_CYCLES = 2
+MEMORY_CYCLES = 8
+# A topology that does not free its component queues grows the process about 40 kB per start,
+# over 300 kB in MEMORY_CYCLES; without that leak the growth stays under 20 kB
+MEMORY_GROWTH_LIMIT_KB = 160
 # The exit delay of CfsFatalHandler (1 s) and one ES application scan (1 s), with margin
 EXIT_TIMEOUT_S = 10.0
 # ES answers a command at its next command pipe read
@@ -174,4 +181,22 @@ def test_repeated_fatal_and_start(fprime_test_api, cfs_console_log, cfs_pid):
         assert loaded.get_args()[0].val == "RECOVERED", f"cycle {cycle}: {loaded.get_args()[0].val}"
         assert osal_objects(fprime_test_api) == state["objects"], f"cycle {cycle}"
         assert await_thread_count(cfs_pid, state["threads"]) == state["threads"], f"cycle {cycle}"
+    assert cfs_pids() == [cfs_pid], "The cFS process ended or was restarted"
+
+
+def test_repeated_fatal_and_start_keep_memory(fprime_test_api, cfs_console_log, cfs_pid):
+    """FATAL and start cycles do not grow the cFS process: the topology frees what it allocated"""
+    assert state.get("deleted") is False, "The application is not running"
+    resident = []
+    for cycle in range(MEMORY_WARM_UP_CYCLES + MEMORY_CYCLES):
+        if cycle >= MEMORY_WARM_UP_CYCLES:
+            resident.append(rss_kb(cfs_pid))
+        command_fatal(fprime_test_api, cfs_console_log)
+        state["deleted"] = True
+        start_application(fprime_test_api, cfs_console_log)
+        state["deleted"] = False
+    resident.append(rss_kb(cfs_pid))
+    growth = resident[-1] - resident[0]
+    print(f"RSS in kB before each cycle and after the last: {resident}")
+    assert growth < MEMORY_GROWTH_LIMIT_KB, f"RSS grew {growth} kB over {MEMORY_CYCLES} cycles: {resident}"
     assert cfs_pids() == [cfs_pid], "The cFS process ended or was restarted"

@@ -63,6 +63,15 @@ def thread_count(pid):
     return len(os.listdir(f"/proc/{pid}/task"))
 
 
+def rss_kb(pid):
+    """Resident set size of a process, in kB"""
+    with open(f"/proc/{pid}/status", encoding="ascii") as status:
+        for line in status:
+            if line.startswith("VmRSS:"):
+                return int(line.split()[1])
+    raise AssertionError(f"No VmRSS in the status of process {pid}")
+
+
 def read_console(path, offset):
     """Console lines written after a byte offset"""
     with open(path, "rb") as console:

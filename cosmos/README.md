@@ -77,15 +77,23 @@ Adding another F Prime app is one `cosmos_add_fprime_target(...)` call in `cmake
    UDP 2234 itself: with the override above the operator container holds the port, and `fprime-gds`'s `cfs-lab` adapter
    fails with `Address already in use` until COSMOS (or just `openc3-operator`) is stopped.
 
-Then `FPRIME_APP` carries the F Prime commands (`CfsCore.cmdDisp.CMD_NO_OP`, ...), channelized and packetized telemetry
-(`HEALTH`, ...), and `CFS-1` the cFE/cFS ones; both targets decode on the same `CFS-1_INTF`.
+Then `FPRIME_APP` carries the F Prime commands (`CfsCore.cmdDisp.CMD_NO_OP`, ...), packetized telemetry
+(`HEALTH`, ...) and events, and `CFS-1` the cFE/cFS ones; both targets decode on the same `CFS-1_INTF`.
+
+## Events
+
+- **F Prime events**: each event of the dictionary is its own packet, named like the event
+  (`FPRIME_APP CFSCORE.CMDDISP.OPCODEDISPATCHED`), with `FPRIME_EVENT_NAME`, `FPRIME_SEVERITY`, `FPRIME_TIME`, one item
+  per argument and the formatted text in `FPRIME_MESSAGE`. COSMOS decodes them from `FPRIME_APP FPRIME_EVENTS` (stream id
+  0x0802), which is kept with the undecoded `RECORD` because the
+  [fprime-cosmos](https://github.com/fprime-community/fprime-cosmos) `cosmos` data transport hands it to the fprime-gds
+  event decoder (`pytest --data-transport-selection cosmos --cosmos-target FPRIME_APP --cosmos-layout cfs`, as CI runs
+  `test/int`). This needs COSMOS 6.10 or newer.
+- **cFE EVS events** (0x0808) decode as `CFS-1 CFE_EVS_LONG_EVENT_MSG` of the nasa plugin. They reach the ground only when
+  `to_lab` subscribes to them (`fprime_cfs_reference_defs/tables/cpu1_to_lab_sub.c`).
 
 ## Known limitations
 
-- F Prime events arrive as the `FPRIME_APP FPRIME_EVENTS` packet (stream id 0x0802): one opaque `RECORD` block that
-  COSMOS shows as raw bytes. Readable events come from the fprime-gds event decoder through the
-  [fprime-cosmos](https://github.com/fprime-community/fprime-cosmos) `cosmos` data transport
-  (`pytest --data-transport-selection cosmos --cosmos-target FPRIME_APP --cosmos-layout cfs`, as CI runs `test/int`).
 - CI renders the generated target in the real openc3 gem but not the merged `plugin.txt` (the generator's load test has
   no merged-plugin mode yet); an unbalanced ERB edit there would surface at `openc3.sh cli load`.
 - The nasa plugin has no VARIABLE for the number of cFS instances (`$cfs_fleet_globals_num_cfs_targets`), hence the
@@ -94,7 +102,7 @@ Then `FPRIME_APP` carries the F Prime commands (`CfsCore.cmdDisp.CMD_NO_OP`, ...
 - `cosmos/cfs-cosmos-plugin` pins the tip of nasa's `dev` branch (the compatible layout the merge was validated
   against), not a release tag; bump deliberately and let `make cosmos_plugin` (patch detector, `check-plugin.sh`) and
   the CI load test judge the new tree.
-- `libs/fprime_cfs_cosmos` points at the `nasa-plugin-compat` branch of the `lestarch-autobot` fork, i.e.
+- `libs/fprime_cfs_cosmos` points at the `devin/1798520000-decode-events` branch of the `lestarch-autobot` fork, which builds on
   [LeStarch/fprime-cfs-cosmos-one-app-one-target-generator#1](https://github.com/LeStarch/fprime-cfs-cosmos-one-app-one-target-generator/pull/1).
-  When that PR merges, point `url`/`branch` in `.gitmodules` at `LeStarch/...` `main`, `git submodule sync`, bump the
+  When both have merged, point `url`/`branch` in `.gitmodules` at `LeStarch/...` `main`, `git submodule sync`, bump the
   pin and re-run `pip install -r requirements.txt`.

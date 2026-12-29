@@ -145,6 +145,7 @@ function(cosmos_add_fprime_target)
         COMMAND "${CMAKE_COMMAND}" -E rm -rf "${BUNDLE_DIR}"
         COMMAND "${FPRIME_TO_CFS_COSMOS_TARGET}"
                 --dictionary "${APP_DICTIONARY}" --output "${COSMOS_BUNDLES_DIR}" --target-name "${APP_TARGET_NAME}"
+                --telemetry-source packetizer --decode-events
         DEPENDS "${APP_DICTIONARY}" "${APP_DICTIONARY_TARGET}" ${COSMOS_GENERATOR_SOURCES} "${COSMOS_CONFIG_STAMP}"
         COMMENT "[cosmos] Generating COSMOS target ${APP_TARGET_NAME} from ${APP_DEPLOYMENT}"
         VERBATIM

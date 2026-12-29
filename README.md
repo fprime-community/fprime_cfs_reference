@@ -24,8 +24,10 @@ bench networks only.
 `0x0802`, files `0x0803`, data products `0x0805`, packetized telemetry `0x0820`; this
 reference produces only events and packetized telemetry, the others are subscribed so a
 project adding channel, file or data-product downlink needs no table change) in
-`fprime_cfs_reference_defs/tables/cpu1_to_lab_sub.c`. F Prime events additionally reach cFS
-EVS through `FPrimeCfs.EvsMirror`.
+`fprime_cfs_reference_defs/tables/cpu1_to_lab_sub.c`, and to the cFE event messages (long
+format `0x0808`, short format `0x0809`). F Prime events additionally reach cFS EVS through
+`FPrimeCfs.EvsMirror`, so a cFS ground system sees each of them twice: as an F Prime event and as
+an EVS event of `FPRIME_APP`.
 
 ```mermaid
 flowchart LR
@@ -85,6 +87,13 @@ The build is installed in `build-artifacts/exe/cpu1/`. You can run the reference
 ```bash
 cd build-artifacts/exe/cpu1/
 ./core-cpu1
+```
+
+On native Linux, raise the POSIX message queue depth once per boot. The default of 10 messages is too short for a burst
+of events, and `to_lab` then drops some of them (`Pipe Overflow ... TO_LAB_TLM_PIPE` on the console):
+
+```bash
+sudo sysctl -w fs.mqueue.msg_max=64
 ```
 
 ## Raw cFS inter-application echo

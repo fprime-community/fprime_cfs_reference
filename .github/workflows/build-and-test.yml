@@ -37,6 +37,9 @@ jobs:
           make SIMULATION=native prep
           make
           make install
+      # TO_LAB asks for a 50-message telemetry pipe; Linux's default of 10 drops event bursts
+      - name: "Raise the POSIX message queue depth"
+        run: sudo sysctl -w fs.mqueue.msg_max=64
       - name: "Run Integration Tests"
         uses: nasa/fprime-actions/run-integration-tests@devel
         with:

@@ -27,6 +27,13 @@ project adding channel, file or data-product downlink needs no table change) in
 `fprime_cfs_reference_defs/tables/cpu1_to_lab_sub.c`. F Prime events additionally reach cFS
 EVS through `FPrimeCfs.EvsMirror`.
 
+F Prime time is cFE time: `FPrimeCfs.CfsSystemTime` tags events and telemetry with the time base
+`TB_CFS_TIME`, seconds since the cFE mission epoch (`CFE_MISSION_TIME_EPOCH_*` in
+`fprime_cfs_reference_defs/example_mission_cfg.h`, 1980-01-01). The `cfs` framing plugin converts it,
+so the GDS shows the date and time the cFS console shows (1980, as cFE time is not set from a clock);
+a mission with another epoch passes it to the GDS as `--cfs-time-epoch`. `test/int/test_cfs_time.py`
+checks an event's GDS time against its EVS time on the console.
+
 ```mermaid
 flowchart LR
     fprime_app(("fprime_app")) --- Bus[cFS Messaging Bus]

@@ -1,6 +1,0 @@
-# F Prime GDS with time base epochs (TimeBaseEpoch.<time base> dictionary constants), needed to show
-# TB_CFS_TIME as calendar time. This is a FORK branch, not a release:
-#   https://github.com/lestarch-autobot/fprime-gds/tree/devin/1798514127-time-base-epoch
-# Install after requirements.txt, with --no-deps: it replaces the fprime-gds release pinned by
-# libs/fprime/requirements.txt. Remove once F Prime pins an fprime-gds release with this support.
-fprime-gds @ git+https://github.com/lestarch-autobot/fprime-gds.git@374f2626cb8341f4cba9dcfc7942fce184039411

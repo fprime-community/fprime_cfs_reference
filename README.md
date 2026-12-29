@@ -29,18 +29,13 @@ EVS through `FPrimeCfs.EvsMirror`.
 
 F Prime time is cFE time: `FPrimeCfs.CfsSystemTime` tags events and telemetry with the time base
 `TB_CFS_TIME`, seconds since the cFE mission epoch (`CFE_MISSION_TIME_EPOCH_*` in
-`fprime_cfs_reference_defs/example_mission_cfg.h`, 1980-01-01). The dictionary carries the time base
-and its epoch (the constant `TimeBaseEpoch.TB_CFS_TIME`, Unix seconds, checked against the cFE epoch
-at compile time). The GDS keeps the times as `TB_CFS_TIME` and adds the epoch only to show a calendar
-time, which is the date and time the cFS console shows (1980, as cFE time is not set from a clock).
-`test/int/test_cfs_time.py` checks an event's GDS time base and time against its EVS time on the
-console.
-
-This needs F Prime GDS support for time base epochs, which is not released: `requirements-gds.txt`
-pins a commit of the branch `devin/1798514127-time-base-epoch` of the **fork**
-`lestarch-autobot/fprime-gds` (no pull request on `nasa/fprime-gds` yet). It replaces the
-`fprime-gds` release that `libs/fprime/requirements.txt` installs and must be dropped once F Prime
-pins a release with that support.
+`fprime_cfs_reference_defs/example_mission_cfg.h`, 1980-01-01). The GDS keeps the times as
+`TB_CFS_TIME` with the seconds cFE counted. Started with the JavaScript configuration of the
+`fprime_cfs` Python package (see [Running the F Prime GDS](#running-the-f-prime-gds)), its Events,
+Channels and Commanding tables show them as the date and time the cFS console shows (1980, as cFE
+time is not set from a clock). Charts, GDS logs and the test API do not: they have the raw seconds.
+`test/int/test_cfs_time.py` checks an event's and a channel's time base, and the event's seconds plus
+the cFE epoch against its EVS time on the console.
 
 ```mermaid
 flowchart LR
@@ -66,7 +61,6 @@ Set up the python virtual environment and install the required dependencies:
 python3 -m venv fprime-venv
 source fprime-venv/bin/activate
 pip install -r requirements.txt
-pip install --no-deps -r requirements-gds.txt
 ```
 
 You should be ready to prepare and build the reference system.
@@ -162,9 +156,16 @@ the `TO_LAB` enable-output command itself, so the GDS can be started before or a
 cFS system:
 
 ```bash
+export FP_FLASK_SETTINGS="$(python3 -c 'import fprime_cfs.gds.flask_settings as s; print(s.__file__)')"
 fprime-gds --communication-selection cfs-lab --framing-selection cfs \
     --dictionary ./build-artifacts/exe/Linux/fprime_app/dict/*Dictionary.json -n
 ```
+
+`FP_FLASK_SETTINGS` selects the GDS JavaScript configuration of the `fprime_cfs` Python package,
+which shows `TB_CFS_TIME` times as calendar time in the GDS tables. Without it the tables show the
+seconds since the cFE epoch. See
+[cFS time base](./libs/fprime_cfs/python/README.md#cfs-time-base) for the limits and for a mission
+with another cFE epoch.
 
 Pass `--cfs-address`/`--telemetry-destination` when cFS runs on another host: the address
 of the cFS host, and the IPv4 dotted quad of the GDS host as seen from cFS (TO_LAB takes no

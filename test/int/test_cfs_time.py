@@ -3,9 +3,9 @@
 Checks that the GDS shows the time cFS shows. FPrimeCfs.CfsSystemTime tags F Prime times with
 TimeBase.TB_CFS_TIME, cFE spacecraft time counted from the cFE mission epoch
 (CFE_MISSION_TIME_EPOCH_*, 1980-01-01 here). The GDS keeps the time base and the seconds cFE
-counted, and adds the epoch the dictionary gives (TimeBaseEpoch.TB_CFS_TIME) only to show a
-calendar time. EvsMirror sends each F Prime event to cFE EVS, which prints it on the
-cFS console with the cFE time, so the same event carries both times.
+counted; it has no epoch for the time base, so the test adds the cFE epoch itself. EvsMirror sends
+each F Prime event to cFE EVS, which prints it on the cFS console with the cFE time, so the same
+event carries both times.
 """
 
 import datetime
@@ -22,6 +22,8 @@ TELEMETRY_TOLERANCE_S = 10.0
 # cFE time starts near its epoch here (it is not set from a clock): the seconds the GDS stores are
 # the run time of cFE, far below this, unless something moved them to another epoch
 UPTIME_LIMIT_S = 10 * 365 * 86400
+# cFE mission epoch: CFE_MISSION_TIME_EPOCH_* in fprime_cfs_reference_defs/example_mission_cfg.h
+CFE_EPOCH = datetime.datetime(1980, 1, 1, tzinfo=datetime.timezone.utc)
 # CFE_TIME_Print: year, day of year, time of day, 5 digits of fraction
 CONSOLE_TIME = re.compile(r"EVS Port1 (\d{4}-\d{3}-\d{2}:\d{2}:\d{2})\.(\d{5}) ")
 TEXT = "cfs-time-check"
@@ -36,13 +38,11 @@ def console_time(line):
 
 
 def gds_time(data):
-    """UTC date and time the GDS gives an event or a channel"""
+    """UTC date and time of an event or a channel: its TB_CFS_TIME seconds counted from the cFE epoch"""
     time = data.get_time()
     assert time.timeBase.val == "TB_CFS_TIME", f"GDS time base is {time.timeBase.val}"
     assert time.seconds < UPTIME_LIMIT_S, f"GDS seconds {time.seconds} are not counted from the cFE epoch"
-    moment = time.get_datetime(datetime.timezone.utc)
-    assert moment is not None, "The GDS has no epoch for TB_CFS_TIME"
-    return moment
+    return CFE_EPOCH + datetime.timedelta(seconds=time.seconds, microseconds=time.useconds)
 
 
 def test_gds_event_time_matches_cfs_console(fprime_test_api, cfs_console_log):

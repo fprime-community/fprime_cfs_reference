@@ -29,6 +29,16 @@ format `0x0808`, short format `0x0809`). F Prime events additionally reach cFS E
 `FPrimeCfs.EvsMirror`, so a cFS ground system sees each of them twice: as an F Prime event and as
 an EVS event of `FPRIME_APP`.
 
+F Prime time is cFE time: `FPrimeCfs.CfsSystemTime` tags events and telemetry with the time base
+`TB_CFS_TIME`, seconds since the cFE mission epoch (`CFE_MISSION_TIME_EPOCH_*` in
+`fprime_cfs_reference_defs/example_mission_cfg.h`, 1980-01-01). The GDS keeps the times as
+`TB_CFS_TIME` with the seconds cFE counted. Started with the JavaScript configuration of the
+`fprime_cfs` Python package (see [Running the F Prime GDS](#running-the-f-prime-gds)), its Events,
+Channels and Commanding tables show them as the date and time the cFS console shows (1980, as cFE
+time is not set from a clock). Charts, GDS logs and the test API do not: they have the raw seconds.
+`test/int/test_cfs_time.py` checks an event's and a channel's time base, and the event's seconds plus
+the cFE epoch against its EVS time on the console.
+
 ```mermaid
 flowchart LR
     fprime_app(("fprime_app")) --- Bus[cFS Messaging Bus]
@@ -155,9 +165,16 @@ the `TO_LAB` enable-output command itself, so the GDS can be started before or a
 cFS system:
 
 ```bash
+export FP_FLASK_SETTINGS="$(python3 -c 'import fprime_cfs.gds.flask_settings as s; print(s.__file__)')"
 fprime-gds --communication-selection cfs-lab --framing-selection cfs \
     --dictionary ./build-artifacts/exe/Linux/fprime_app/dict/*Dictionary.json -n
 ```
+
+`FP_FLASK_SETTINGS` selects the GDS JavaScript configuration of the `fprime_cfs` Python package,
+which shows `TB_CFS_TIME` times as calendar time in the GDS tables. Without it the tables show the
+seconds since the cFE epoch. See
+[cFS time base](./libs/fprime_cfs/python/README.md#cfs-time-base) for the limits and for a mission
+with another cFE epoch.
 
 Pass `--cfs-address`/`--telemetry-destination` when cFS runs on another host: the address
 of the cFS host, and the IPv4 dotted quad of the GDS host as seen from cFS (TO_LAB takes no
